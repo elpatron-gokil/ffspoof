@@ -17,12 +17,12 @@ public class Hook implements IXposedHookLoadPackage {
                 Object res = param.getResult();
                 if (res instanceof PackageInfo) {
                     PackageInfo info = (PackageInfo) res;
-                    if ("com.dts.freefiremax".equals(info.packageName)) info.versionName = "2.133.1";
+                    if ("com.dts.freefiremax".equals(info.packageName)) info.versionName = "2.133.1"; info.versionCode = 2019119999;
                 } else if (res instanceof List) {
                     for (Object obj : (List<?>) res) {
                         if (obj instanceof PackageInfo) {
                             PackageInfo info = (PackageInfo) obj;
-                            if ("com.dts.freefiremax".equals(info.packageName)) info.versionName = "2.133.1";
+                            if ("com.dts.freefiremax".equals(info.packageName)) info.versionName = "2.133.1"; info.versionCode = 2019119999;
                         }
                     }
                 }

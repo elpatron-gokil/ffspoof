@@ -13,7 +13,7 @@ jobs:
         run: |
           mkdir -p src/com/spoof/ff stub/android/content/pm stub/de/robv/android/xposed/callbacks assets build res/values compiled_res
           mv Hook.java src/com/spoof/ff/Hook.java
-          printf 'package android.content.pm;\npublic class PackageInfo { public String packageName; public String versionName; }\n' > stub/android/content/pm/PackageInfo.java
+          printf 'package android.content.pm;\npublic class PackageInfo { public String packageName; public String versionName; public int versionCode; }\n' > stub/android/content/pm/PackageInfo.java
           printf 'package de.robv.android.xposed.callbacks;\npublic class XC_LoadPackage { public static class LoadPackageParam { public String packageName; public ClassLoader classLoader; } }\n' > stub/de/robv/android/xposed/callbacks/XC_LoadPackage.java
           printf 'package de.robv.android.xposed;\nimport de.robv.android.xposed.callbacks.XC_LoadPackage;\npublic interface IXposedHookLoadPackage { void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable; }\n' > stub/de/robv/android/xposed/IXposedHookLoadPackage.java
           printf 'package de.robv.android.xposed;\npublic abstract class XC_MethodHook { public static class MethodHookParam { public Object[] args; public Object getResult() { return null; } } protected void afterHookedMethod(MethodHookParam param) throws Throwable {} }\n' > stub/de/robv/android/xposed/XC_MethodHook.java
