@@ -42,7 +42,7 @@ public class Hook implements IXposedHookLoadPackage {
         XposedBridge.hookAllMethods(apm, "getInstalledPackages", hook);
         XposedBridge.hookAllMethods(apm, "getInstalledPackagesAsUser", hook);
 
-        XposedBridge.hookAllMethods(apm, "getInstallSourceInfo", new XC_MethodHook() {
+        XposedBridge.hookAllMethods(apm, "getInstallerPackageName", new XC_MethodHook() { @Override protected void afterHookedMethod(MethodHookParam p) { if ("com.dts.freefiremax".equals(p.args)) p.setResult("com.android.vending"); } }); XposedBridge.hookAllMethods(apm, "getInstallSourceInfo", new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) throws Throwable {
                 if (param.args != null && Arrays.asList(param.args).contains("com.dts.freefiremax")) {
