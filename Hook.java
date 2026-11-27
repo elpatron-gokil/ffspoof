@@ -9,7 +9,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public class Hook implements IXposedHookLoadPackage {
     @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPacageParam lpparam) throws Throwable {
+    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable {
         Class<?> apm = Class.forName("android.app.ApplicationPackageManager", false, lpparam.classLoader);
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
