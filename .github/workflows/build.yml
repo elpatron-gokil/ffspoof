@@ -18,7 +18,7 @@ jobs:
           printf 'package de.robv.android.xposed;\nimport de.robv.android.xposed.callbacks.XC_LoadPackage;\npublic interface IXposedHookLoadPackage { void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) throws Throwable; }\n' > stub/de/robv/android/xposed/IXposedHookLoadPackage.java
           printf 'package de.robv.android.xposed;\npublic abstract class XC_MethodHook { public static class MethodHookParam { public Object[] args; public Object getResult() { return null; } public void setResult(Object r) {} } protected void afterHookedMethod(MethodHookParam param) throws Throwable {} }\n' > stub/de/robv/android/xposed/XC_MethodHook.java
           printf 'package de.robv.android.xposed;\npublic class XposedBridge { public static java.util.Set hookAllMethods(Class<?> c, String m, XC_MethodHook h) { return null; } }\n' > stub/de/robv/android/xposed/XposedBridge.java
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">FF Version Spoof</string></resources>\n' > res/values/strings.xml
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="app_name">System Resource Overlay</string></resources>\n' > res/values/strings.xml
           echo "com.spoof.ff.Hook" > assets/xposed_init
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           PLATFORM=$(ls -d $ANDROID_HOME/platforms/* | sort -V | tail -n 1)/android.jar
