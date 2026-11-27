@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.spoof.ff" android:versionCode="1" android:versionName="1.0">
+  <application android:label="FF Version Spoof">
+    <meta-data android:name="xposedmodule" android:value="true" />
+    <meta-data android:name="xposeddescription" android:value="Ubah versi FF MAX di Settings menjadi 2.133.1" />
+    <meta-data android:name="xposedminversion" android:value="82" />
+  </application>
+</manifest>
