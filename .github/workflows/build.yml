@@ -29,7 +29,7 @@ jobs:
           $BUILD_TOOLS/aapt2 link -o unsigned.apk -I "$PLATFORM" --min-sdk-version 24 --target-sdk-version 34 --manifest AndroidManifest.xml compiled_res/res.zip
           zip -q unsigned.apk classes.dex assets/xposed_init
           $BUILD_TOOLS/zipalign -f 4 unsigned.apk aligned.apk
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2088 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out FFVersionSpoof.apk aligned.apk
       - uses: actions/upload-artifact@v4
         with:
