@@ -1,0 +1,6 @@
+id=ffspoof
+name=FF MAX Store & Version Spoofer
+version=v1.0
+versionCode=1
+author=elpatron-gokil
+description=Systemless metadata spoofer for com.dts.freefiremax (No Zygisk / No Xposed)
