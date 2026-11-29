@@ -10,37 +10,23 @@
 #include "lsplant.hpp"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FFSpoof", __VA_ARGS__)
-
 using DobbyHook_t = int (*)(void *, void *, void **);
 using DobbyDestroy_t = int (*)(void *);
 static DobbyHook_t pDobbyHook = nullptr;
 static DobbyDestroy_t pDobbyDestroy = nullptr;
 static void *artHandle = nullptr;
-
-static void *myHooker(void *target, void *replace) {
-    void *backup = nullptr;
-    return (pDobbyHook && pDobbyHook(target, replace, &backup) == 0) ? backup : nullptr;
-}
-static bool myUnhooker(void *target) { return pDobbyDestroy && pDobbyDestroy(target) == 0; }
-static void *myResolver(std::string_view sym) {
-    if (!artHandle) artHandle = dlopen("libart.so", RTLD_NOW | RTLD_NOLOAD);
-    return artHandle ? dlsym(artHandle, sym.data()) : nullptr;
-}
-static jobject JNICALL nativeHookMethod(JNIEnv *env, jclass, jobject target, jobject hooker, jobject callback) {
-    return lsplant::Hook(env, target, hooker, callback);
-}
-static void *dlopenFd(int fd, const char *name) {
-    if (fd < 0) return nullptr;
+static void *myHooker(void *t, void *r) { void *b = nullptr; return (pDobbyHook && pDobbyHook(t, r, &b) == 0) ? b : nullptr; }
+static bool myUnhooker(void *t) { return pDobbyDestroy && pDobbyDestroy(t) == 0; }
+static void *myResolver(std::string_view s) { if (!artHandle) artHandle = dlopen("libart.so", RTLD_NOW | RTLD_NOLOAD); return artHandle ? dlsym(artHandle, s.data()) : nullptr; }
+static jobject JNICALL nativeHookMethod(JNIEnv *e, jclass, jobject t, jobject h, jobject cb) { return lsplant::Hook(e, t, h, cb); }
+static void *dlopenFd(int fd, const char *n) { if (fd < 0) return nullptr; android_dlextinfo i{}; i.flags = ANDROID_DLEXT_USE_LIBRARY_FD; i.library_fd = fd; void *h = android_dlopen_ext(n, RTLD_NOW | RTLD_LOCAL, &i); close(fd); return h; }
 class FFSpoofModule : public zygisk::ModuleBase {
 public:
     void onLoad(zygisk::Api *api, JNIEnv *env) override { this->api = api; this->env = env; }
     void preAppSpecialize(zygisk::AppSpecializeArgs *args) override {
         if (!args || !args->nice_name) { api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY); return; }
         const char *pkg = env->GetStringUTFChars(args->nice_name, nullptr);
-        if (pkg) {
-            if (strcmp(pkg, "com.android.settings") == 0 || strcmp(pkg, "com.android.vending") == 0) should_hook = true;
-            env->ReleaseStringUTFChars(args->nice_name, pkg);
-        }
+        if (pkg) { if (strcmp(pkg, "com.android.settings") == 0 || strcmp(pkg, "com.android.vending") == 0) should_hook = true; env->ReleaseStringUTFChars(args->nice_name, pkg); }
         if (!should_hook) { api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY); return; }
         int dirfd = api->getModuleDir();
         if (dirfd >= 0) {
@@ -52,6 +38,13 @@ public:
         }
     }
     void postAppSpecialize(const zygisk::AppSpecializeArgs *args) override {
+        if (!should_hook) return;
+        void *hDobby = dlopenFd(fdDobby, "libdobby.so");
+        if (!hDobby || fdDex < 0) { if (fdDex >= 0) close(fdDex); return; }
+        pDobbyHook = (DobbyHook_t)dlsym(hDobby, "DobbyHook");
+        pDobbyDestroy = (DobbyDestroy_t)dlsym(hDobby, "DobbyDestroy");
+        lsplant::InitInfo info{.inline_hooker = myHooker, .inline_unhooker = myUnhooker, .art_symbol_resolver = myResolver};
+        if (!pDobbyHook || !lsplant::Init(env, info)) { close(fdDex); return; }
         off_t sz = lseek(fdDex, 0, SEEK_END); lseek(fdDex, 0, SEEK_SET);
         std::vector<uint8_t> dex(sz); read(fdDex, dex.data(), sz); close(fdDex);
         jobject byteBuf = env->NewDirectByteBuffer(dex.data(), dex.size());
