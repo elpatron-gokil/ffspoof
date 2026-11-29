@@ -9,7 +9,7 @@ jobs:
         with: { distribution: "temurin", java-version: "17" }
       - name: Build DEX and SO
         run: |
-          gradle -b deps.gradle getDeps
+          gradle getDeps
           mkdir -p build/classes module/zygisk
           for f in deps/*.aar; do unzip -qo "$f" -d deps/ext; done
           cp $(find deps/ext -name "liblsplant.so" | grep arm64 | head -n 1) module/zygisk/liblsplant.so
