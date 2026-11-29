@@ -11,6 +11,8 @@ jobs:
         run: |
           gradle getDeps
           mkdir -p build/classes module/zygisk
+          H="https"; R="://githubusercontent.com"
+          curl -fSL "$H://$R/Dr-TSNG/ZygiskNext/master/loader/src/include/zygisk.hpp" -o jni/zygisk.hpp || curl -fSL "$H://$R/topjohnwu/Magisk/master/native/src/core/zygisk/zygisk.hpp" -o jni/zygisk.hpp
           for f in deps/*.aar; do unzip -qo "$f" -d deps/ext; done
           cp $(find deps/ext -name "liblsplant.so" | grep arm64 | head -n 1) module/zygisk/liblsplant.so
           DOBBY=$(find deps/ext -name "libdobby.*" | grep arm64 | head -n 1)
