@@ -1,92 +1,45 @@
 package com.spoof.ff;
-
 import android.content.pm.PackageInfo;
 import android.os.Build;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.lang.reflect.*;
 import java.util.List;
-
 public class Entry {
-    public static native void hookMethod(Method target, Method callback);
-
-    private static void patchPkgInfo(Object res) {
-        if (res instanceof PackageInfo) {
-            PackageInfo info = (PackageInfo) res;
-            if ("com.dts.freefiremax".equals(info.packageName)) {
-                info.versionName = "2.233.1";
-                info.versionCode = 2019119999;
-                if (Build.VERSION.SDK_INT >= 28) {
-                    info.setLongVersionCode(2019119999L);
-                }
+    public static native void hookMethod(Method t, Method cb);
+    private static void patch(Object r) {
+        if (r instanceof PackageInfo) {
+            PackageInfo i = (PackageInfo) r;
+            if ("com.dts.freefiremax".equals(i.packageName)) {
+                i.versionName = "2.233.1";
+                i.versionCode = 2019119999;
+                if (Build.VERSION.SDK_INT >= 28) i.setLongVersionCode(2019119999L);
             }
-        } else if (res instanceof List) {
-            for (Object item : (List<?>) res) {
-                patchPkgInfo(item);
-            }
-        }
+        } else if (r instanceof List) for (Object x : (List<?>) r) patch(x);
     }
-
-    public static Object onGetPackageInfo(Object[] args) throws Throwable {
-        Method orig = (Method) args[0];
-        Object thiz = args[1];
-        Object[] mArgs = new Object[args.length - 2];
-        System.arraycopy(args, 2, mArgs, 0, mArgs.length);
-        Object res = orig.invoke(thiz, mArgs);
-        patchPkgInfo(res);
-        return res;
+    public static Object onGetPkg(Object[] a) throws Throwable {
+        Object[] m = new Object[a.length - 2];
+        System.arraycopy(a, 2, m, 0, m.length);
+        Object r = ((Method) a[0]).invoke(a[1], m);
+        patch(r); return r;
     }
-
-    public static Object onGetInstaller(Object[] args) throws Throwable {
-        Method orig = (Method) args[0];
-        Object thiz = args[1];
-        Object[] mArgs = new Object[args.length - 2];
-        System.arraycopy(args, 2, mArgs, 0, mArgs.length);
-        if (mArgs.length > 0 && "com.dts.freefiremax".equals(mArgs[0])) {
-            return "com.android.vending";
-        }
-        return orig.invoke(thiz, mArgs);
+    public static Object onGetInst(Object[] a) throws Throwable {
+        Object[] m = new Object[a.length - 2];
+        System.arraycopy(a, 2, m, 0, m.length);
+        if (m.length > 0 && "com.dts.freefiremax".equals(m[0])) return "com.android.vending";
+        return ((Method) a[0]).invoke(a[1], m);
     }
-
-    public static Object onGetInstallSource(Object[] args) throws Throwable {
-        Method orig = (Method) args[0];
-        Object thiz = args[1];
-        Object[] mArgs = new Object[args.length - 2];
-        System.arraycopy(args, 2, mArgs, 0, mArgs.length);
-        Object res = orig.invoke(thiz, mArgs);
-        if (res != null && mArgs.length > 0 && "com.dts.freefiremax".equals(mArgs[0])) {
-            setField(res, "mInitiatingPackageName", "com.android.vending");
-            setField(res, "mOriginatingPackageName", "com.android.vending");
-            setField(res, "mInstallingPackageName", "com.android.vending");
-            setField(res, "mPackageSource", 2);
-        }
-        return res;
-    }
-
-    private static void setField(Object obj, String name, Object val) {
-        try {
-            Field f = obj.getClass().getDeclaredField(name);
-            f.setAccessible(true);
-            f.set(obj, val);
-        } catch (Throwable ignored) {}
-    }
-
-    public static void init() {
-        try {
-            Class<?> apm = Class.forName("android.app.ApplicationPackageManager");
-            Method cbPkg = Entry.class.getDeclaredMethod("onGetPackageInfo", Object[].class);
-            Method cbInst = Entry.class.getDeclaredMethod("onGetInstaller", Object[].class);
-            Method cbSrc = Entry.class.getDeclaredMethod("onGetInstallSource", Object[].class);
-
-            for (Method m : apm.getDeclaredMethods()) {
+    public static Object onGetSrc(Object[] a) throws Throwable {
+        Object[] m = new Object[a.length - 2];
+        System.arraycopy(a, 2, m, 0, m.length);
+        Object r = ((Method) a[0]).invoke(a[1], m);
+        if (r != null && m.length > 0 && "com.dts.freefiremax".equals(m[0])) {
+            for (String f : new String[]{"mInitiatingPackageName","mOriginatingPackageName","mInstallingPackageName"}) {
+                try { Field x = r.getClass().getDeclaredField(f); x.setAccessible(true); x.set(r, "com.android.vending"); } catch (Throwable ignored) {}
+            for (Method m : c.getDeclaredMethods()) {
                 String n = m.getName();
                 if (n.equals("getPackageInfo") || n.equals("getPackageInfoAsUser") ||
-                    n.equals("getInstalledPackages") || n.equals("getInstalledPackagesAsUser")) {
-                    hookMethod(m, cbPkg);
-                } else if (n.equals("getInstallerPackageName")) {
-                    hookMethod(m, cbInst);
-                } else if (n.equals("getInstallSourceInfo")) {
-                    hookMethod(m, cbSrc);
-                }
+                    n.equals("getInstalledPackages") || n.equals("getInstalledPackagesAsUser")) hookMethod(m, p);
+                else if (n.equals("getInstallerPackageName")) hookMethod(m, i);
+                else if (n.equals("getInstallSourceInfo")) hookMethod(m, s);
             }
         } catch (Throwable ignored) {}
     }
