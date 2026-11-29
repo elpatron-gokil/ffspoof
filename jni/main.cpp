@@ -52,13 +52,6 @@ public:
         }
     }
     void postAppSpecialize(const zygisk::AppSpecializeArgs *args) override {
-        if (!should_hook) return;
-        void *hDobby = dlopenFd(fdDobby, "libdobby.so");
-        if (!hDobby || fdDex < 0) { if (fdDex >= 0) close(fdDex); return; }
-        pDobbyHook = (DobbyHook_t)dlsym(hDobby, "DobbyHook");
-        pDobbyDestroy = (DobbyDestroy_t)dlsym(hDobby, "DobbyDestroy");
-        lsplant::InitInfo info{.inline_hooker = myHooker, .inline_unhooker = myUnhooker, .art_symbol_resolver = myResolver};
-        if (!pDobbyHook || !lsplant::Init(env, info)) { close(fdDex); return; }
         off_t sz = lseek(fdDex, 0, SEEK_END); lseek(fdDex, 0, SEEK_SET);
         std::vector<uint8_t> dex(sz); read(fdDex, dex.data(), sz); close(fdDex);
         jobject byteBuf = env->NewDirectByteBuffer(dex.data(), dex.size());
