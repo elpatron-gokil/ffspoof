@@ -1,0 +1,10 @@
+repositories { google(); mavenCentral() }
+configurations { dep }
+dependencies {
+    dep 'org.lsposed.lsplant:lsplant:6.4'
+    dep 'io.github.vvb2060.ndk:dobby:1.2'
+}
+tasks.register('getDeps', Copy) {
+    from configurations.dep
+    into 'deps'
+}
