@@ -3,17 +3,38 @@
 #include <cstring>
 #include <vector>
 #include <fstream>
-#include <android/log.h>
 #include "zygisk.hpp"
-#include "lsplant.hpp"
 
+struct LsplantInitInfo {
+    void *(*inline_hooker)(void *, void *);
+    bool (*inline_unhooker)(void *);
+    void *(*art_symbol_resolver)(const char *);
+    void (*art_symbol_prefix_resolver)(void *);
+};
+
+using DobbyHook_t = int (*)(void *, void *, void **);
+using DobbyDestroy_t = int (*)(void *);
+using LsplantInit_t = bool (*)(JNIEnv *, const LsplantInitInfo &);
+using LsplantHook_t = jobject (*)(JNIEnv *, jobject, jobject, jobject);
+
+static DobbyHook_t pDobbyHook = nullptr;
+static DobbyDestroy_t pDobbyDestroy = nullptr;
+static LsplantHook_t pLsplantHook = nullptr;
 static void *artHandle = nullptr;
-static void *symResolve(const char *symbol) {
+
+static void *myHooker(void *target, void *replace) {
+    void *backup = nullptr;
+    return (pDobbyHook && pDobbyHook(target, replace, &backup) == 0) ? backup : nullptr;
+}
+static bool myUnhooker(void *target) {
+    return pDobbyDestroy && pDobbyDestroy(target) == 0;
+}
+static void *myResolver(const char *sym) {
     if (!artHandle) artHandle = dlopen("libart.so", RTLD_NOW | RTLD_NOLOAD);
-    return artHandle ? dlsym(artHandle, symbol) : nullptr;
+    return artHandle ? dlsym(artHandle, sym) : nullptr;
 }
 static void JNICALL nativeHookMethod(JNIEnv *env, jclass, jobject target, jobject callback) {
-    lsplant::Hook(env, target, nullptr, callback);
+    if (pLsplantHook) pLsplantHook(env, target, nullptr, callback);
 }
 class FFSpoofModule : public zygisk::ModuleBase {
 public:
@@ -29,12 +50,17 @@ public:
     }
     void postAppSpecialize(const zygisk::AppSpecializeArgs *args) override {
         if (!should_hook) return;
-        lsplant::InitInfo initInfo{
-            .inline_hooker = [](void *, void *) -> void* { return nullptr; },
-            .inline_unhooker = [](void *) -> bool { return false; },
-            .art_symbol_resolver = [](std::string_view sym) -> void* { return symResolve(sym.data()); },
-        };
-        if (!lsplant::Init(env, initInfo)) return;
+        void *hDobby = dlopen("/data/adb/modules/ffspoof/zygisk/libdobby.so", RTLD_NOW | RTLD_LOCAL);
+        void *hLsp = dlopen("/data/adb/modules/ffspoof/zygisk/liblsplant.so", RTLD_NOW | RTLD_LOCAL);
+        if (!hDobby || !hLsp) return;
+        pDobbyHook = (DobbyHook_t)dlsym(hDobby, "DobbyHook");
+        pDobbyDestroy = (DobbyDestroy_t)dlsym(hDobby, "DobbyDestroy");
+        auto pInit = (LsplantInit_t)dlsym(hLsp, "LSPlantInit");
+        pLsplantHook = (LsplantHook_t)dlsym(hLsp, "LSPlantHook");
+        if (!pDobbyHook || !pInit || !pLsplantHook) return;
+        LsplantInitInfo info{myHooker, myUnhooker, myResolver, nullptr};
+        if (!pInit(env, info)) return;
+
         std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
         if (!f) return;
         std::vector<uint8_t> dex((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
