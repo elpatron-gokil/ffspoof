@@ -1,8 +1,10 @@
 #include <jni.h>
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <cstring>
 #include <vector>
-#include <fstream>
+#include <android/dlext.h>
 #include <android/log.h>
 #include "zygisk.hpp"
 
@@ -18,11 +20,11 @@ using DobbyHook_t = int (*)(void *, void *, void **);
 using DobbyDestroy_t = int (*)(void *);
 using LsplantInit_t = bool (*)(JNIEnv *, const LsplantInitInfo &);
 using LsplantHook_t = jobject (*)(JNIEnv *, jobject, jobject, jobject);
+
 static DobbyHook_t pDobbyHook = nullptr;
 static DobbyDestroy_t pDobbyDestroy = nullptr;
 static LsplantHook_t pLsplantHook = nullptr;
 static void *artHandle = nullptr;
-
 static void *myHooker(void *target, void *replace) {
     void *backup = nullptr;
     return (pDobbyHook && pDobbyHook(target, replace, &backup) == 0) ? backup : nullptr;
@@ -35,6 +37,15 @@ static void *myResolver(const char *sym) {
 static jobject JNICALL nativeHookMethod(JNIEnv *env, jclass, jobject target, jobject hooker, jobject callback) {
     return pLsplantHook ? pLsplantHook(env, target, hooker, callback) : nullptr;
 }
+static void *dlopenFd(int fd, const char *name) {
+    if (fd < 0) return nullptr;
+    android_dlextinfo info{};
+    info.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+    info.library_fd = fd;
+    void *h = android_dlopen_ext(name, RTLD_NOW | RTLD_LOCAL, &info);
+    close(fd);
+    return h;
+}
 class FFSpoofModule : public zygisk::ModuleBase {
 public:
     void onLoad(zygisk::Api *api, JNIEnv *env) override { this->api = api; this->env = env; }
@@ -45,22 +56,32 @@ public:
             if (strcmp(pkg, "com.android.settings") == 0 || strcmp(pkg, "com.android.vending") == 0) should_hook = true;
             env->ReleaseStringUTFChars(args->nice_name, pkg);
         }
-        if (!should_hook) api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
+        if (!should_hook) { api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY); return; }
+        int dirfd = api->getModuleDir();
+        if (dirfd >= 0) {
+            fdDobby = openat(dirfd, "zygisk/libdobby.so", O_RDONLY | O_CLOEXEC);
+            fdLsp = openat(dirfd, "zygisk/liblsplant.so", O_RDONLY | O_CLOEXEC);
+            fdDex = openat(dirfd, "classes.dex", O_RDONLY | O_CLOEXEC);
+            if (fdDobby >= 0) api->exemptFd(fdDobby);
+            if (fdLsp >= 0) api->exemptFd(fdLsp);
+            if (fdDex >= 0) api->exemptFd(fdDex);
+            close(dirfd);
+        }
     }
     void postAppSpecialize(const zygisk::AppSpecializeArgs *args) override {
         if (!should_hook) return;
-        void *hDobby = dlopen("/data/adb/modules/ffspoof/zygisk/libdobby.so", RTLD_NOW | RTLD_LOCAL);
-        void *hLsp = dlopen("/data/adb/modules/ffspoof/zygisk/liblsplant.so", RTLD_NOW | RTLD_LOCAL);
-        LOGI("dlopen dobby=%p lsp=%p", hDobby, hLsp);
-        if (!hDobby || !hLsp) return;
+        void *hDobby = dlopenFd(fdDobby, "libdobby.so");
+        void *hLsp = dlopenFd(fdLsp, "liblsplant.so");
+        LOGI("dlopenFd dobby=%p lsp=%p dex=%d", hDobby, hLsp, fdDex);
+        if (!hDobby || !hLsp || fdDex < 0) { if (fdDex >= 0) close(fdDex); return; }
         pDobbyHook = (DobbyHook_t)dlsym(hDobby, "DobbyHook");
         pDobbyDestroy = (DobbyDestroy_t)dlsym(hDobby, "DobbyDestroy");
         auto pInit = (LsplantInit_t)dlsym(hLsp, "LSPlantInit");
         pLsplantHook = (LsplantHook_t)dlsym(hLsp, "LSPlantHook");
-        if (!pDobbyHook || !pInit || !pLsplantHook || !pInit(env, {myHooker, myUnhooker, myResolver, nullptr})) return;
-        std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
-        std::vector<uint8_t> dex((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        if (dex.empty()) return;
+        if (!pDobbyHook || !pInit || !pLsplantHook || !pInit(env, {myHooker, myUnhooker, myResolver, nullptr})) { close(fdDex); return; }
+        off_t sz = lseek(fdDex, 0, SEEK_END); lseek(fdDex, 0, SEEK_SET);
+        std::vector<uint8_t> dex(sz);
+        read(fdDex, dex.data(), sz); close(fdDex);
         jobject byteBuf = env->NewDirectByteBuffer(dex.data(), dex.size());
         jclass loaderCls = env->FindClass("dalvik/system/InMemoryDexClassLoader");
         jclass sysCls = env->FindClass("java/lang/ClassLoader");
@@ -75,5 +96,6 @@ public:
     }
 private:
     zygisk::Api *api = nullptr; JNIEnv *env = nullptr; bool should_hook = false;
+    int fdDobby = -1, fdLsp = -1, fdDex = -1;
 };
 REGISTER_ZYGISK_MODULE(FFSpoofModule)
