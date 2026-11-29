@@ -80,3 +80,21 @@ private:
     zygisk::Api *api = nullptr; JNIEnv *env = nullptr; bool should_hook = false; int fdDobby = -1, fdDex = -1;
 };
 REGISTER_ZYGISK_MODULE(FFSpoofModule)
+        off_t sz = lseek(fdDex, 0, SEEK_END); lseek(fdDex, 0, SEEK_SET);
+        std::vector<uint8_t> dex(sz); read(fdDex, dex.data(), sz); close(fdDex);
+        jobject byteBuf = env->NewDirectByteBuffer(dex.data(), dex.size());
+        jclass loaderCls = env->FindClass("dalvik/system/InMemoryDexClassLoader");
+        jclass sysCls = env->FindClass("java/lang/ClassLoader");
+        jobject sysLoader = env->CallStaticObjectMethod(sysCls, env->GetStaticMethodID(sysCls, "getSystemClassLoader", "()Ljava/lang/ClassLoader;"));
+        jobject dexLoader = env->NewObject(loaderCls, env->GetMethodID(loaderCls, "<init>", "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"), byteBuf, sysLoader);
+        jclass entryCls = (jclass)env->CallObjectMethod(dexLoader, env->GetMethodID(loaderCls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;"), env->NewStringUTF("com.spoof.ff.Entry"));
+        if (!entryCls) return;
+        JNINativeMethod nm[] = {{"hookMethod", "(Ljava/lang/reflect/Method;Ljava/lang/Object;Ljava/lang/reflect/Method;)Ljava/lang/reflect/Method;", (void*)nativeHookMethod}};
+        env->RegisterNatives(entryCls, nm, 1);
+        env->CallStaticVoidMethod(entryCls, env->GetStaticMethodID(entryCls, "init", "()V"));
+        LOGI("FFSpoof hooks active");
+    }
+private:
+    zygisk::Api *api = nullptr; JNIEnv *env = nullptr; bool should_hook = false; int fdDobby = -1, fdDex = -1;
+};
+REGISTER_ZYGISK_MODULE(FFSpoofModule)
