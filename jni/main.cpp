@@ -59,6 +59,9 @@ public:
         pLsplantHook = (LsplantHook_t)dlsym(hLsp, "LSPlantHook");
         if (!pDobbyHook || !pInit || !pLsplantHook || !pInit(env, {myHooker, myUnhooker, myResolver, nullptr})) return;
         std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
+        std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
+        std::vector<uint8_t> dex((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        if (dex.empty()) return;
         jobject byteBuf = env->NewDirectByteBuffer(dex.data(), dex.size());
         jclass loaderCls = env->FindClass("dalvik/system/InMemoryDexClassLoader");
         jclass sysCls = env->FindClass("java/lang/ClassLoader");
