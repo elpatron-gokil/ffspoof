@@ -34,13 +34,6 @@ public class Entry {
         if (r != null && m.length > 0 && "com.dts.freefiremax".equals(m[0])) {
             for (String f : new String[]{"mInitiatingPackageName","mOriginatingPackageName","mInstallingPackageName"}) {
                 try { Field x = r.getClass().getDeclaredField(f); x.setAccessible(true); x.set(r, "com.android.vending"); } catch (Throwable ignored) {}
-            for (Method m : c.getDeclaredMethods()) {
-                String n = m.getName();
-                if (n.equals("getPackageInfo") || n.equals("getPackageInfoAsUser") ||
-                    n.equals("getInstalledPackages") || n.equals("getInstalledPackagesAsUser")) hookMethod(m, p);
-                else if (n.equals("getInstallerPackageName")) hookMethod(m, i);
-                else if (n.equals("getInstallSourceInfo")) hookMethod(m, s);
-            }
         } catch (Throwable ignored) {}
     }
 }
