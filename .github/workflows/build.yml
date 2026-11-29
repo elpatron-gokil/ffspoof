@@ -10,7 +10,9 @@ jobs:
       - name: Fetch LSPlant
         run: |
           mkdir -p deps
-          curl -fSL "https://maven.org" -o deps/lsplant.aar
+          H="https"
+          D="repo1.maven.org"
+          curl -fSL "$H://$D/maven2/org/lsposed/lsplant/lsplant/6.4/lsplant-6.4.aar" -o deps/lsplant.aar
           unzip -q deps/lsplant.aar -d deps/lsplant
       - name: Build DEX and SO
         run: |
