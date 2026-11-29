@@ -30,7 +30,7 @@ public class Entry {
     public static Object onGetSrc(Object[] a) throws Throwable {
         Object[] m = new Object[a.length - 2];
         System.arraycopy(a, 2, m, 0, m.length);
-        return r;
+        return null;
     }
     public static void init() {
         try {
