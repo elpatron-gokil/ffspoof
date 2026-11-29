@@ -11,7 +11,7 @@ jobs:
         run: |
           gradle getDeps
           mkdir -p build/classes module/zygisk
-          git clone --depth 1 --filter=blob:none --sparse git@github.com:topjohnwu/Magisk.git deps/m || true
+          GH_TOKEN="${{ github.token }}" gh repo clone topjohnwu/Magisk deps/m -- --depth 1 --filter=blob:none --sparse || true
           (cd deps/m && git sparse-checkout set native/src/core/zygisk && cp native/src/core/zygisk/zygisk.hpp ../../jni/zygisk.hpp) || true
           for f in deps/*.aar; do unzip -qo "$f" -d deps/ext; done
           cp $(find deps/ext -name "liblsplant.so" | grep arm64 | head -n 1) module/zygisk/liblsplant.so
