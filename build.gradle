@@ -1,4 +1,4 @@
-repositories { google(); mavenCentral() }
+repositories { maven { url "https://googleapis.com" }; google(); mavenCentral() }
 configurations { dep }
 dependencies {
     dep 'org.lsposed.lsplant:lsplant:6.4'
