@@ -36,7 +36,6 @@ public:
         };
         if (!lsplant::Init(env, initInfo)) return;
         std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
-        std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
         if (!f) return;
         std::vector<uint8_t> dex((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         if (dex.empty()) return;
