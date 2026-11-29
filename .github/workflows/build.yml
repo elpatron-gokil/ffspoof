@@ -23,7 +23,7 @@ jobs:
           $D8 --min-api 29 --output module/ $(find build/classes -name "*.class")
           NDK=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
           CLANG="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++"
-          $CLANG -std=c++20 -O2 -shared -fPIC -static-libstdc++ -Ijni -Ideps/lsplant/prefab/modules/lsplant/include jni/main.cpp deps/lsplant/prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a -llog -ldl -o module/zygisk/arm64-v8a.so
+          $CLANG -std=c++20 -O2 -shared -fPIC -static-libstdc++ -Ijni -Ideps/lsplant/prefab/modules/lsplant/include jni/main.cpp $(find deps/lsplant -path "*arm64-v8a/liblsplant.so" | head -n 1) -llog -ldl -o module/zygisk/arm64-v8a.so
       - name: Package
         run: cd module && zip -r9 ../FFSpoof-Zygisk.zip *
       - uses: actions/upload-artifact@v4
