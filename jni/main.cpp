@@ -3,7 +3,10 @@
 #include <cstring>
 #include <vector>
 #include <fstream>
+#include <android/log.h>
 #include "zygisk.hpp"
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FFSpoof", __VA_ARGS__)
 
 struct LsplantInitInfo {
     void *(*inline_hooker)(void *, void *);
@@ -11,12 +14,10 @@ struct LsplantInitInfo {
     void *(*art_symbol_resolver)(const char *);
     void (*art_symbol_prefix_resolver)(void *);
 };
-
 using DobbyHook_t = int (*)(void *, void *, void **);
 using DobbyDestroy_t = int (*)(void *);
 using LsplantInit_t = bool (*)(JNIEnv *, const LsplantInitInfo &);
 using LsplantHook_t = jobject (*)(JNIEnv *, jobject, jobject, jobject);
-
 static DobbyHook_t pDobbyHook = nullptr;
 static DobbyDestroy_t pDobbyDestroy = nullptr;
 static LsplantHook_t pLsplantHook = nullptr;
@@ -26,15 +27,13 @@ static void *myHooker(void *target, void *replace) {
     void *backup = nullptr;
     return (pDobbyHook && pDobbyHook(target, replace, &backup) == 0) ? backup : nullptr;
 }
-static bool myUnhooker(void *target) {
-    return pDobbyDestroy && pDobbyDestroy(target) == 0;
-}
+static bool myUnhooker(void *target) { return pDobbyDestroy && pDobbyDestroy(target) == 0; }
 static void *myResolver(const char *sym) {
     if (!artHandle) artHandle = dlopen("libart.so", RTLD_NOW | RTLD_NOLOAD);
     return artHandle ? dlsym(artHandle, sym) : nullptr;
 }
-static void JNICALL nativeHookMethod(JNIEnv *env, jclass, jobject target, jobject callback) {
-    if (pLsplantHook) pLsplantHook(env, target, nullptr, callback);
+static jobject JNICALL nativeHookMethod(JNIEnv *env, jclass, jobject target, jobject hooker, jobject callback) {
+    return pLsplantHook ? pLsplantHook(env, target, hooker, callback) : nullptr;
 }
 class FFSpoofModule : public zygisk::ModuleBase {
 public:
@@ -52,30 +51,24 @@ public:
         if (!should_hook) return;
         void *hDobby = dlopen("/data/adb/modules/ffspoof/zygisk/libdobby.so", RTLD_NOW | RTLD_LOCAL);
         void *hLsp = dlopen("/data/adb/modules/ffspoof/zygisk/liblsplant.so", RTLD_NOW | RTLD_LOCAL);
+        LOGI("dlopen dobby=%p lsp=%p", hDobby, hLsp);
         if (!hDobby || !hLsp) return;
         pDobbyHook = (DobbyHook_t)dlsym(hDobby, "DobbyHook");
         pDobbyDestroy = (DobbyDestroy_t)dlsym(hDobby, "DobbyDestroy");
         auto pInit = (LsplantInit_t)dlsym(hLsp, "LSPlantInit");
         pLsplantHook = (LsplantHook_t)dlsym(hLsp, "LSPlantHook");
-        if (!pDobbyHook || !pInit || !pLsplantHook) return;
-        LsplantInitInfo info{myHooker, myUnhooker, myResolver, nullptr};
-        if (!pInit(env, info)) return;
-
+        if (!pDobbyHook || !pInit || !pLsplantHook || !pInit(env, {myHooker, myUnhooker, myResolver, nullptr})) return;
         std::ifstream f("/data/adb/modules/ffspoof/classes.dex", std::ios::binary);
-        if (!f) return;
-        std::vector<uint8_t> dex((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        if (dex.empty()) return;
-        jobject byteBuf = env->NewDirectByteBuffer(dex.data(), dex.size());
         jclass loaderCls = env->FindClass("dalvik/system/InMemoryDexClassLoader");
         jclass sysCls = env->FindClass("java/lang/ClassLoader");
         jobject sysLoader = env->CallStaticObjectMethod(sysCls, env->GetStaticMethodID(sysCls, "getSystemClassLoader", "()Ljava/lang/ClassLoader;"));
         jobject dexLoader = env->NewObject(loaderCls, env->GetMethodID(loaderCls, "<init>", "(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"), byteBuf, sysLoader);
         jclass entryCls = (jclass)env->CallObjectMethod(dexLoader, env->GetMethodID(loaderCls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;"), env->NewStringUTF("com.spoof.ff.Entry"));
         if (!entryCls) return;
-        JNINativeMethod nm[] = {{"hookMethod", "(Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)V", (void*)nativeHookMethod}};
+        JNINativeMethod nm[] = {{"hookMethod", "(Ljava/lang/reflect/Method;Ljava/lang/Object;Ljava/lang/reflect/Method;)Ljava/lang/reflect/Method;", (void*)nativeHookMethod}};
         env->RegisterNatives(entryCls, nm, 1);
-        jmethodID initMid = env->GetStaticMethodID(entryCls, "init", "()V");
-        if (initMid) env->CallStaticVoidMethod(entryCls, initMid);
+        env->CallStaticVoidMethod(entryCls, env->GetStaticMethodID(entryCls, "init", "()V"));
+        LOGI("FFSpoof hooks active");
     }
 private:
     zygisk::Api *api = nullptr; JNIEnv *env = nullptr; bool should_hook = false;
