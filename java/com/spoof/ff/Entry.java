@@ -19,26 +19,26 @@ public class Entry {
         } else if (r instanceof List) for (Object x : (List<?>) r) patch(x);
     }
     public Object onGetPkg(Object[] a) throws Throwable {
-        Method b = backups.get((Member) a);
+        Method b = backups.get((Member) a[0]);
         Object[] m = new Object[a.length - 2];
         System.arraycopy(a, 2, m, 0, m.length);
-        Object r = b.invoke(a, m);
+        Object r = b.invoke(a[1], m);
         patch(r);
         return r;
     }
     public Object onGetInst(Object[] a) throws Throwable {
-        Method b = backups.get((Member) a);
+        Method b = backups.get((Member) a[0]);
         Object[] m = new Object[a.length - 2];
         System.arraycopy(a, 2, m, 0, m.length);
-        if (m.length > 0 && "com.dts.freefiremax".equals(m)) return "com.android.vending";
-        return b.invoke(a, m);
+        if (m.length > 0 && "com.dts.freefiremax".equals(m[0])) return "com.android.vending";
+        return b.invoke(a[1], m);
     }
     public Object onGetSrc(Object[] a) throws Throwable {
-        Method b = backups.get((Member) a);
+        Method b = backups.get((Member) a[0]);
         Object[] m = new Object[a.length - 2];
         System.arraycopy(a, 2, m, 0, m.length);
-        Object r = b.invoke(a, m);
-        if (r != null && m.length > 0 && "com.dts.freefiremax".equals(m)) {
+        Object r = b.invoke(a[1], m);
+        if (r != null && m.length > 0 && "com.dts.freefiremax".equals(m[0])) {
             for (String f : new String[]{"mInitiatingPackageName","mOriginatingPackageName","mInstallingPackageName"}) {
                 try { Field x = r.getClass().getDeclaredField(f); x.setAccessible(true); x.set(r, "com.android.vending"); } catch (Throwable ignored) {}
             }
