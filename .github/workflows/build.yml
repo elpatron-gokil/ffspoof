@@ -10,19 +10,24 @@ jobs:
       - name: Build DEX and SO
         run: |
           mkdir -p deps build/classes module/zygisk
-          H="https"; M1="repo1.maven.org/maven2"; M2="://googleapis.com"
-          curl -fSL -A "Gradle/8.5" "$H://$M2/org/lsposed/lsplant/lsplant/6.4/lsplant-6.4.aar" -o deps/lsplant.aar || curl -fSL -A "Gradle/8.5" "$H://$M1/org/lsposed/lsplant/lsplant/6.4/lsplant-6.4.aar" -o deps/lsplant.aar
+          H="https"; M2="://googleapis.com"
+          curl -fSL -A "Gradle/8.5" "$H://$M2/org/lsposed/lsplant/lsplant/6.4/lsplant-6.4.aar" -o deps/lsplant.aar
           unzip -q deps/lsplant.aar -d deps/lsplant
           cp $(find deps/lsplant -path "*arm64-v8a/liblsplant.so" | head -n 1) module/zygisk/liblsplant.so
-          curl -fSL -A "Gradle/8.5" "$H://$M2/io/github/vvb2060/ndk/dobby/1.2/dobby-1.2.aar" -o deps/dobby.aar || curl -fSL -A "Gradle/8.5" "$H://$M1/io/github/vvb2060/ndk/dobby/1.2/dobby-1.2.aar" -o deps/dobby.aar
+          curl -fSL -A "Gradle/8.5" "$H://$M2/io/github/vvb2060/ndk/dobby/1.2/dobby-1.2.aar" -o deps/dobby.aar
           unzip -q deps/dobby.aar -d deps/dobby
-          cp $(find deps/dobby -name "libdobby.so" | grep arm64 | head -n 1) module/zygisk/libdobby.so
+          DOBBY_LIB=$(find deps/dobby -name "libdobby.*" | grep arm64 | head -n 1)
+          NDK=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
+          CLANG="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++"
+          if [[ "$DOBBY_LIB" == *.a ]]; then
+            $CLANG -shared -fPIC -static-libstdc++ -Wl,--whole-archive "$DOBBY_LIB" -Wl,--no-whole-archive -llog -o module/zygisk/libdobby.so
+          else
+            cp "$DOBBY_LIB" module/zygisk/libdobby.so
+          fi
           ANDROID_JAR=$(ls $ANDROID_HOME/platforms/android-*/android.jar | sort -V | tail -n 1)
           D8=$(ls $ANDROID_HOME/build-tools/*/d8 | sort -V | tail -n 1)
           javac -source 11 -target 11 -cp "$ANDROID_JAR" -d build/classes java/com/spoof/ff/Entry.java
           $D8 --min-api 29 --output module/ $(find build/classes -name "*.class")
-          NDK=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
-          CLANG="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++"
           $CLANG -std=c++20 -O2 -shared -fPIC -static-libstdc++ -Ijni jni/main.cpp -llog -ldl -o module/zygisk/arm64-v8a.so
       - name: Package
         run: cd module && zip -r9 ../FFSpoof-Zygisk.zip *
